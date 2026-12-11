@@ -2,32 +2,24 @@
 const form = document.getElementById("chatForm");
 const input = document.getElementById("messageInput");
 const chat = document.getElementById("chat");
-const welcome = document.getElementById("welcome");
+const modelSelect = document.getElementById("modelSelect");
+const sendButton = form.querySelector("button");
 
-function addMessage(text, type) {
-  const message = document.createElement("div");
-  message.className = "message " + type;
-  message.textContent = text;
-  chat.appendChild(message);
-  window.scrollTo(0, document.body.scrollHeight);
-}
-
-form.addEventListener("submit", async function(event) {
+form.addEventListener("submit", async (event) => {
   event.preventDefault();
 
-  const text = input.value.trim();
+  const message = input.value.trim();
+  const model = modelSelect.value;
 
-  if (!text) return;
+  if (!message) return;
 
-  welcome.style.display = "none";
+  addMessage(message, "user");
 
-  addMessage(text, "user");
   input.value = "";
+  input.disabled = true;
+  sendButton.disabled = true;
 
-  const loading = document.createElement("div");
-  loading.className = "message ai";
-  loading.textContent = "Pic думает...";
-  chat.appendChild(loading);
+  const loading = addMessage("Pic думает...", "ai");
 
   try {
     const response = await fetch("/api/chat", {
@@ -35,20 +27,38 @@ form.addEventListener("submit", async function(event) {
       headers: {
         "Content-Type": "application/json"
       },
-      body: JSON.stringify({ message: text })
+      body: JSON.stringify({
+        message: message,
+        model: model
+      })
     });
-
-    if (!response.ok) {
-      throw new Error("Ошибка сервера");
-    }
 
     const data = await response.json();
 
-    loading.textContent =
-      data.reply || "Pic пока не получил ответ.";
+    if (!response.ok) {
+      throw new Error(data.error || "Ошибка сервера");
+    }
+
+    loading.textContent = data.reply || "Пустой ответ";
 
   } catch (error) {
-    loading.textContent =
-      "Не удалось подключиться к Pic AI. Проверь сервер.";
+    loading.textContent = "Ошибка: " + error.message;
+  } finally {
+    input.disabled = false;
+    sendButton.disabled = false;
+    input.focus();
+    chat.scrollTop = chat.scrollHeight;
   }
 });
+
+function addMessage(text, type) {
+  const element = document.createElement("div");
+
+  element.className = "message " + type;
+  element.textContent = text;
+
+  chat.appendChild(element);
+  chat.scrollTop = chat.scrollHeight;
+
+  return element;
+                      }
